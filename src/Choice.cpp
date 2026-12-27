@@ -62,8 +62,10 @@ void choice(controls::Control& control, const Theme& theme, Choice kind) {
 }
 
 void Theme::apply(controls::Toggle& toggle, ToggleStyle style) const {
-    toggle.set_tokens(tokens_);
     const bool track = style == ToggleStyle::toggleSwitch;
+    auto t = tokens_;
+    if (track && dark_ && !contrast_) { t.accent = colors_.hotlight; }
+    toggle.set_tokens(t);
     toggle.set_drag_travel(track ? 15.f : 0.f);
     choice(toggle, *this, track ? Choice::track : Choice::box);
 }

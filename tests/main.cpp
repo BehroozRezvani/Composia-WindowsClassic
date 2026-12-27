@@ -249,6 +249,9 @@ void choices(Application& app) {
     tree.key({VK_SPACE, true});
     tree.key({VK_SPACE, false});
     require(box->checked() && pixels(app, tree, 2, 8, 15, 16) != unchecked, "Keyboard checkbox selection");
+    const Theme darkSwitch{Appearance{.dark = true}};
+    darkSwitch.apply(*box, windowsclassic::ToggleStyle::toggleSwitch);
+    require(pixel(app, tree, 7, 16) == darkSwitch.colors().hotlight, "Dark switch lost its active track");
     Theme{Appearance{.animations = true}}.apply(*box, windowsclassic::ToggleStyle::toggleSwitch);
     require(pixel(app, tree, 7, 16) == colors.highlight && pixel(app, tree, 22, 16) == colors.background,
             "Switch track or thumb");
