@@ -63,8 +63,10 @@ void Theme::apply(controls::ScrollView& view) const {
     view.set_tokens(tokens_);
     view.set_renderer([colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& t) {
-        const detail::Paint p{draw, t, s, colors, contrast};
-        p.focus(detail::bounds(c), t.foreground);
+        const auto& view = static_cast<const controls::ScrollView&>(c);
+        if (!view.scrollbar() || view.scroll_limit() == 0) {
+            detail::Paint{draw, t, s, colors, contrast}.focus(detail::bounds(c), t.foreground);
+        }
     });
     view.set_scrollbar_renderer([colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, const controls::ScrollView& view, const controls::ScrollView::Scrollbar& bar,
@@ -81,6 +83,8 @@ void Theme::apply(controls::ScrollView& view) const {
                                     : layout::Rect{bar.thumb.x, track.y, bar.thumb.width, breadth};
         p.fill(track, p.brush(contrast ? colors.window : colors.light3d));
         p.raised(thumb, bar.dragging);
+        // The scrollbar pass runs over opaque children. Lists draw their own row cues.
+        if (p.state.focusVisible && !dynamic_cast<const controls::List*>(&view)) { p.focus(r, t.foreground); }
     });
 }
 

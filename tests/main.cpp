@@ -7,6 +7,7 @@
 #include <composia/Picker.hpp>
 #include <composia/Progress.hpp>
 #include <composia/ElementWindow.hpp>
+#include <composia/Panel.hpp>
 #include <composia/Text.hpp>
 #include <algorithm>
 #include <cmath>
@@ -225,6 +226,13 @@ void keyboard_focus(Application& app) {
     check(std::make_shared<ui::Button>(L"Save", [] {}));
     check(std::make_shared<ui::Dropdown>(L"Choose", ui::Items::strings({L"Blue"})));
     check(std::make_shared<ui::Menu>(L"Edit", ui::Items::strings({L"Copy"})));
+    auto view = std::make_shared<ui::ScrollView>(L"Document");
+    auto page = std::make_shared<Panel>([](ScopedSurfaceDraw& draw, layout::Size size) {
+        draw.context()->FillRectangle({0, 0, size.width, size.height}, draw.solid_brush(0x808080));
+    });
+    page->set_preferred_size({180, 200});
+    view->set_content(page);
+    check(view);
 }
 
 void choices(Application& app) {
