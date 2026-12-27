@@ -207,7 +207,10 @@ int gallery(Application& app, int show, bool smoke) {
         title->set_text(value.title);
         scheme->set_selected(value.scheme);
         background->select(value.picture);
+        // A disabled group rejects selection, even when restoring saved settings.
+        position->set_enabled(true);
         position->select(value.position);
+        position->set_enabled(value.visible);
         slider->set_value(value.progress);
         visible->set_checked(value.visible);
         busy->set_checked(value.busy);
@@ -334,8 +337,16 @@ int gallery(Application& app, int show, bool smoke) {
         slider->set_value(19);
         press(revert);
         if (meter->value() != 37 || current() != saved) { return 1; }
+        position->select(0);
+        press(visible);
+        press(apply);
+        press(visible);
+        position->select(2);
+        press(visible);
+        press(revert);
+        if (meter->value() != 37 || current() != saved || position->enabled()) { return 1; }
         press(restore);
-        if (current() != defaults) { return 1; }
+        if (current() != defaults || !position->enabled()) { return 1; }
         press(busy);
         if (meter->value() || slider->enabled()) { return 1; }
         press(busy);
