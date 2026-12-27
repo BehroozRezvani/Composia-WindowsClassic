@@ -28,6 +28,7 @@ add_library(ComposiaWindowsClassic STATIC
     src/TextBox.cpp
     src/List.cpp
     src/Picker.cpp
+    src/Window.cpp
 )
 add_library(Composia::WindowsClassic ALIAS ComposiaWindowsClassic)
 set_target_properties(ComposiaWindowsClassic PROPERTIES EXPORT_NAME WindowsClassic DEBUG_POSTFIX d)
@@ -44,6 +45,12 @@ if(COMPOSIA_WINDOWSCLASSIC_TESTS)
     target_link_libraries(windowsclassic-tests PRIVATE Composia::WindowsClassic)
     add_test(NAME windowsclassic COMMAND windowsclassic-tests)
     add_test(NAME windowsclassic-warp COMMAND windowsclassic-tests --warp)
+    option(COMPOSIA_WINDOWSCLASSIC_DESKTOP_TESTS "Run popup tests on an isolated desktop" OFF)
+    if(COMPOSIA_WINDOWSCLASSIC_DESKTOP_TESTS)
+        add_test(NAME windowsclassic-popup COMMAND windowsclassic-tests --desktop)
+        add_test(NAME windowsclassic-popup-warp COMMAND windowsclassic-tests --desktop-warp)
+        set_tests_properties(windowsclassic-popup windowsclassic-popup-warp PROPERTIES LABELS desktop RUN_SERIAL TRUE TIMEOUT 30)
+    endif()
 endif()
 
 if(COMPOSIA_WINDOWSCLASSIC_INSTALL)

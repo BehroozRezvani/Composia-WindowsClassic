@@ -178,6 +178,37 @@ void buttons(Application& app) {
     require(pixel(app, tree, 12, 13) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
 }
 
+void keyboard_focus(Application& app) {
+    const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
+        .buttonFace = 0xffffff, .buttonText = 0, .highlight = 0x003399, .highlightText = 0xffffff}}};
+    const auto check = [&](std::shared_ptr<ui::Control> control) {
+        ElementWindow window(app, L"Focus", 200, 90, control);
+        theme.apply(window);
+        auto& tree = window.elements();
+        tree.set_viewport({180, 40});
+        const auto idle = pixels(app, tree, 0, 0, 140, 9);
+        tree.focus(control.get());
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+        require(control->focus_visible() && pixels(app, tree, 0, 0, 140, 9) != idle,
+                "High contrast focus is invisible");
+    };
+    auto button = std::make_shared<ui::Button>(L"Print", [] {});
+    ElementWindow window(app, L"Print", 200, 90, button);
+    const Theme normal{Appearance{.animations = false}};
+    normal.apply(window);
+    auto& tree = window.elements();
+    tree.set_viewport({180, 30});
+    tree.focus(button.get());
+    SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+    const auto row = pixels(app, tree, 8, 4, 4, 1);
+    require(row[0] == normal.colors().foreground && row[1] == normal.colors().background &&
+            row[0] == row[2] && row[1] == row[3], "The focus cue should be dotted");
+    check(std::make_shared<ui::List>(L"Empty", ui::Items::strings({})));
+    check(std::make_shared<ui::Button>(L"Save", [] {}));
+    check(std::make_shared<ui::Dropdown>(L"Choose", ui::Items::strings({L"Blue"})));
+    check(std::make_shared<ui::Menu>(L"Edit", ui::Items::strings({L"Copy"})));
+}
+
 void choices(Application& app) {
     using Kind = PointerEvent::Kind;
     const Theme theme{Appearance{.animations = false}};
@@ -436,14 +467,78 @@ void popups(Application& app) {
             suggestions.popup().tokens().foreground == colors.windowText, "Popup surface role");
 }
 
+void window_theme(Application& app) {
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    auto title = std::make_shared<Text>(L"Windows Classic", Text::Style{.wrap = true});
+    auto button = std::make_shared<ui::Button>(L"Apply", [] {});
+    panel->add(title);
+    panel->add(button);
+    ElementWindow window(app, L"Theme", 260, 140, panel);
+    Theme theme{Appearance{.dark = true, .textScale = 1.25f}};
+    theme.apply(window);
+    require(button->tokens() == theme.tokens() && title->style().fontSize == 13.75f, "Tree styling");
+    theme.apply(*title, windowsclassic::TextStyle::headline);
+    require(title->style().fontSize == 20 && title->style().wrap &&
+            title->style().foreground == theme.colors().foreground, "Headline or application wrapping");
+    Theme{Appearance{.highContrast = true, .colors = {.buttonText = 0x258799}}}.apply(window);
+    require(title->style().foreground == 0x258799, "High contrast text");
+}
+
+void desktop(Application& app) {
+    const Theme theme{Appearance{}};
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::canvas});
+    auto field = std::make_shared<ui::Dropdown>(L"Theme", ui::Items::strings({L"Light", L"Dark", L"System"}));
+    field->set_preferred_size({160, 64});
+    field->set_offset({20, 32});
+    field->set_selected(1);
+    panel->add(field);
+    ElementWindow window(app, L"Select menus", 260, 300, panel);
+    theme.apply(window);
+    window.show(SW_SHOWNORMAL);
+    UpdateWindow(window.hwnd());
+    for (bool enabled : {true, false}) {
+        Theme{Appearance{.animations = enabled}}.apply(*field);
+        require(window.focus_element(*field) && field->open(), "Opening a detached popup");
+        auto* popup = field->popup_window();
+        require(popup && popup->is_open() && field->focused(), "Popup lost keyboard ownership");
+        const auto canvas = popup->composition_target().canvas();
+        if (!enabled) {
+            const auto offset = canvas.Offset();
+            require(canvas.Opacity() == 1 && offset.x == 0 && offset.y == 0 && !canvas.Clip(),
+                    "Reused popup retained an old animation or clip");
+        }
+        const auto list = field->popup().viewport_bounds();
+        require(std::abs(list.width - 160) <= 1 && std::abs(list.height - 96) <= 1, "Detached list geometry");
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+        require(!field->expanded() && field->selected() == 1, "Escape accepted an uncommitted selection");
+        if (enabled) {
+            // Simulate state left on the visual by a different look.
+            canvas.Opacity(.5f);
+            canvas.Offset({0, -30, 0});
+            canvas.Clip(canvas.Compositor().CreateInsetClip());
+        }
+    }
+    ui::ContextMenu menu(L"Commands", ui::Items::strings({L"Copy", L"Paste"}), 48);
+    theme.apply(menu);
+    require(menu.show(window, {20, 80}) && menu.list().tokens().background == theme.colors().background,
+            "Menu did not inherit the popup surface");
+    menu.close();
+}
 }
 
 int main(int argc, char** argv) try {
     const std::string_view mode = argc > 1 ? argv[1] : "";
-    Application app{mode == "--warp"};
+    Application app{mode == "--warp" || mode == "--desktop-warp"};
+    if (mode.starts_with("--desktop")) {
+        desktop(app);
+        app.close();
+        return 0;
+    }
     motion();
     motion_lifetime();
     buttons(app);
+    keyboard_focus(app);
     choices(app);
     ranges(app);
     progress(app);
@@ -451,6 +546,7 @@ int main(int argc, char** argv) try {
     scrollbars(app);
     rows(app);
     popups(app);
+    window_theme(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
