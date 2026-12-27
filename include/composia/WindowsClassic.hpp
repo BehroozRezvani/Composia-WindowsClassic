@@ -33,6 +33,7 @@ struct ColorScheme {
 
 enum class ButtonStyle { standard, defaultButton, flat, link };
 enum class ToggleStyle { checkBox, toggleSwitch };
+enum class ProgressStyle { bar, ring };
 
 // A snapshot of the UI thread's appearance. Renderers retain their own values.
 // System contrast colors take precedence over a custom palette.
@@ -50,6 +51,7 @@ public:
     void apply(controls::RadioGroup&) const;
     void apply(controls::Slider&) const;
     void apply(controls::Splitter&) const;
+    void apply(controls::Progress&, ProgressStyle = ProgressStyle::bar) const;
 
 private:
     ColorScheme colors_;

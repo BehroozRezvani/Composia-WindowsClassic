@@ -24,6 +24,7 @@ add_library(ComposiaWindowsClassic STATIC
     src/Button.cpp
     src/Choice.cpp
     src/Range.cpp
+    src/Progress.cpp
 )
 add_library(Composia::WindowsClassic ALIAS ComposiaWindowsClassic)
 set_target_properties(ComposiaWindowsClassic PROPERTIES EXPORT_NAME WindowsClassic DEBUG_POSTFIX d)

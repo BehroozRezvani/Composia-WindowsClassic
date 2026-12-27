@@ -276,6 +276,32 @@ void ranges(Application& app) {
     }
 }
 
+void progress(Application& app) {
+    auto bar = std::make_shared<ui::Progress>(L"Copy", 20, 80, 50);
+    ElementTree tree(bar);
+    tree.set_viewport({100, 12});
+    const Theme look{Appearance{.animations = false}};
+    const auto ink = look.colors().highlight;
+    look.apply(*bar);
+    const auto line = pixels(app, tree, 0, 6, 100, 1);
+    require(line[0] == look.colors().shadow && line[3] == ink && line[8] == look.colors().background &&
+            line[11] == ink && line[80] != ink && line[99] == look.colors().highlight3d,
+            "Segmented progress, gaps or recessed edge");
+    tree.set_viewport({40, 40});
+    look.apply(*bar, windowsclassic::ProgressStyle::ring);
+    require(pixel(app, tree, 37, 20) == ink && pixel(app, tree, 2, 20) != ink, "Ring range or direction");
+    bar->set_value(std::nullopt);
+    require(pixel(app, tree, 20, 2) == ink, "Stationary busy cue");
+    for (auto style : {windowsclassic::ProgressStyle::bar, windowsclassic::ProgressStyle::ring}) {
+        Theme{Appearance{}}.apply(*bar, style);
+        (void)tree.take_dirty_bounds();
+        pixel(app, tree, 20, 2);
+        next_frame(tree);
+    }
+    bar->set_value(20);
+    require(pixel(app, tree, 20, 2) != ink, "Busy motion ran into an empty ring");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -286,6 +312,7 @@ int main(int argc, char** argv) try {
     buttons(app);
     choices(app);
     ranges(app);
+    progress(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
