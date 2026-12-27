@@ -325,6 +325,62 @@ void editing(Application& app) {
     require(box->options().placeholder == options.placeholder && box->text().empty(), "Hint became a value");
 }
 
+void scrollbars(Application& app) {
+    const Theme theme{Appearance{}};
+    const auto colors = theme.colors();
+    for (auto axis : {layout::Axis::vertical, layout::Axis::horizontal}) {
+        const bool vertical = axis == layout::Axis::vertical;
+        auto view = std::make_shared<ui::ScrollView>(L"Files", axis, 100);
+        auto content = std::make_shared<Element>();
+        content->set_preferred_size({400, 400});
+        view->set_content(content);
+        theme.apply(*view);
+        ElementTree tree(view);
+        tree.set_background(colors.window);
+        tree.set_viewport({100, 100});
+        auto sample = [&](float along, float across) {
+            return pixel(app, tree, vertical ? across : along, vertical ? along : across);
+        };
+        require(sample(10, 94) == colors.background && sample(80, 94) == colors.light3d,
+                "Classic scrollbar should remain visible at rest");
+        view->set_scroll_offset(view->scroll_limit());
+        require(sample(10, 94) == colors.light3d && sample(85, 94) == colors.background,
+                "Thumb did not follow the scroll offset");
+        view->set_scrollbar(false);
+        require(sample(10, 94) == colors.window && sample(85, 94) == colors.window,
+                "Hidden scrollbar retained its track or thumb");
+    }
+}
+
+void rows(Application& app) {
+    const Theme theme{Appearance{.animations = false}};
+    auto list = std::make_shared<ui::List>(L"Cities",
+        ui::Items{10000, [](std::size_t i) { return std::to_wstring(i); }}, 48, 144);
+    list->select(0);
+    theme.apply(*list);
+    ElementTree tree(list);
+    tree.set_viewport({240, 144});
+    tree.set_background(theme.colors().background);
+    require(pixel(app, tree, 120, 24) == theme.colors().highlight &&
+            list->realized_count() < 10, "Selection fill or virtualization");
+    const auto idle = pixel(app, tree, 120, 72);
+    tree.pointer({PointerEvent::Kind::move, {16, 72}});
+    require(pixel(app, tree, 120, 72) == idle, "Moving the pointer highlighted an unselected row");
+    tree.pointer_leave();
+    list->set_items(ui::Items::strings({L"London", L"Prague"}));
+    list->select(1);
+    require(pixel(app, tree, 120, 72) == theme.colors().highlight, "Selection after replacing rows");
+    Theme{Appearance{.highContrast = true, .colors = {.window = 0x111111, .windowText = 0xffffff,
+        .buttonFace = 0xffffff, .buttonText = 0, .highlight = 0x006600, .highlightText = 0xffffff}}}.apply(*list);
+    tree.set_background(0x111111);
+    const auto label = pixels(app, tree, 8, 6, 100, 36);
+    require(*std::max_element(label.begin(), label.end()) > 0xaaaaaa && pixel(app, tree, 120, 72) == 0x006600,
+            "Contrast list label or highlight");
+    theme.apply(*list);
+    app.graphics().recreate();
+    require(pixel(app, tree, 120, 72) == theme.colors().highlight, "Selection after device loss");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -337,6 +393,8 @@ int main(int argc, char** argv) try {
     ranges(app);
     progress(app);
     editing(app);
+    scrollbars(app);
+    rows(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {

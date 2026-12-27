@@ -26,6 +26,7 @@ add_library(ComposiaWindowsClassic STATIC
     src/Range.cpp
     src/Progress.cpp
     src/TextBox.cpp
+    src/List.cpp
 )
 add_library(Composia::WindowsClassic ALIAS ComposiaWindowsClassic)
 set_target_properties(ComposiaWindowsClassic PROPERTIES EXPORT_NAME WindowsClassic DEBUG_POSTFIX d)
