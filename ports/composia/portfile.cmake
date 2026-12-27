@@ -1,0 +1,15 @@
+vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
+vcpkg_from_git(OUT_SOURCE_PATH source
+    URL https://github.com/BehroozRezvani/Composia.git
+    REF 21fb0ca939c7c0011109efbc23b76b7b7962b673)
+
+vcpkg_check_features(OUT_FEATURE_OPTIONS features FEATURES controls COMPOSIA_BUILD_CONTROLS)
+find_program(clang_cl clang-cl HINTS "$ENV{VSINSTALLDIR}/VC/Tools/Llvm/x64/bin" "$ENV{ProgramFiles}/LLVM/bin" REQUIRED)
+vcpkg_cmake_configure(SOURCE_PATH "${source}"
+    OPTIONS ${features} "-DCMAKE_CXX_COMPILER=${clang_cl}"
+        -DCOMPOSIA_INSTALL=ON -DCOMPOSIA_BUILD_EXAMPLES=OFF -DCOMPOSIA_BUILD_TESTS=OFF
+        -DCOMPOSIA_WARNINGS_AS_ERRORS=OFF)
+vcpkg_cmake_install()
+vcpkg_cmake_config_fixup(PACKAGE_NAME Composia CONFIG_PATH lib/cmake/Composia)
+file(REMOVE_RECURSE "${CURRENT_PACKAGES_DIR}/debug/include" "${CURRENT_PACKAGES_DIR}/debug/share")
+vcpkg_install_copyright(FILE_LIST "${source}/LICENSE")

@@ -1,0 +1,17 @@
+{
+  "name": "composia-windowsclassic",
+  "version": "0.1.0",
+  "description": "Windows Classic theme for Composia controls",
+  "license": "MIT",
+  "supports": "windows & x64 & !uwp & !mingw",
+  "dependencies": [
+    {
+      "name": "composia",
+      "features": [
+        "controls"
+      ]
+    },
+    { "name": "vcpkg-cmake", "host": true },
+    { "name": "vcpkg-cmake-config", "host": true }
+  ]
+}

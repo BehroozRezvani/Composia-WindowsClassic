@@ -58,6 +58,8 @@ cmake --build build
 
 </details>
 
+[Install with vcpkg](ports/README.md)
+
 ## Usage
 
 Apply the theme to the window first, then set individual control styles.
