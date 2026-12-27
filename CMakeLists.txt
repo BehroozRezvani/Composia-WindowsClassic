@@ -1,6 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 project(ComposiaWindowsClassic VERSION 0.1.0 LANGUAGES CXX)
 
+option(COMPOSIA_WINDOWSCLASSIC_GALLERY "Build the interactive control gallery" ${PROJECT_IS_TOP_LEVEL})
 option(COMPOSIA_WINDOWSCLASSIC_TESTS "Build renderer tests" ${PROJECT_IS_TOP_LEVEL})
 option(COMPOSIA_WINDOWSCLASSIC_INSTALL "Install the library and CMake package" ${PROJECT_IS_TOP_LEVEL})
 
@@ -39,12 +40,22 @@ target_include_directories(ComposiaWindowsClassic PUBLIC
     $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
 target_link_libraries(ComposiaWindowsClassic PUBLIC Composia::Controls PRIVATE dxguid dwmapi)
 
+if(COMPOSIA_WINDOWSCLASSIC_GALLERY)
+    add_executable(windowsclassic-gallery WIN32 gallery/main.cpp ${COMPOSIA_MANIFEST})
+    target_link_libraries(windowsclassic-gallery PRIVATE Composia::WindowsClassic)
+    target_compile_options(windowsclassic-gallery PRIVATE /W4 /utf-8)
+endif()
+
 if(COMPOSIA_WINDOWSCLASSIC_TESTS)
     enable_testing()
     add_executable(windowsclassic-tests tests/main.cpp ${COMPOSIA_MANIFEST})
     target_link_libraries(windowsclassic-tests PRIVATE Composia::WindowsClassic)
     add_test(NAME windowsclassic COMMAND windowsclassic-tests)
     add_test(NAME windowsclassic-warp COMMAND windowsclassic-tests --warp)
+    if(TARGET windowsclassic-gallery)
+        add_test(NAME gallery COMMAND windowsclassic-gallery --smoke)
+        add_test(NAME gallery-warp COMMAND windowsclassic-gallery --smoke-warp)
+    endif()
     option(COMPOSIA_WINDOWSCLASSIC_DESKTOP_TESTS "Run popup tests on an isolated desktop" OFF)
     if(COMPOSIA_WINDOWSCLASSIC_DESKTOP_TESTS)
         add_test(NAME windowsclassic-popup COMMAND windowsclassic-tests --desktop)

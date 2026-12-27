@@ -111,4 +111,25 @@ Use a detached dropdown for system slide effects. In-window popups open
 immediately. Context menus and suggestions keep the system window corners.
 Switches and circular progress indicators are Classic-style additions.
 
+## Gallery
+
+Use [Composia’s Windows toolchain](https://github.com/BehroozRezvani/Composia#requirements).
+From this directory in an x64 Visual Studio developer PowerShell with
+`VCPKG_ROOT` set, run
+
+```powershell
+cmake -S . -B out/build -G Ninja -DCMAKE_CXX_COMPILER=clang-cl -DCMAKE_BUILD_TYPE=Release `
+  "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+  -DVCPKG_TARGET_TRIPLET=x64-windows-static
+cmake --build out/build
+ctest --test-dir out/build --output-on-failure
+./out/build/windowsclassic-gallery.exe
+```
+
+The [gallery](gallery/main.cpp) previews a desktop and sample window.
+Change the background, color scheme or progress indicator. Apply and
+Revert affect the preview only. No system settings are changed.
+
+Run the optional `COMPOSIA_WINDOWSCLASSIC_DESKTOP_TESTS` on an isolated desktop.
+
 [MIT License](LICENSE)
