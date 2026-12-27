@@ -51,6 +51,7 @@ struct Paint {
     Paint& operator=(const Paint&) = delete;
 
     Brush brush(std::uint32_t color) const { return draw.solid_brush(color); }
+    Brush disabled_shadow() const;
     wil::com_ptr<ID2D1StrokeStyle> dashes(float length, float gap) const;
     void fill(Rect, Brush) const;
     void edge(Rect, std::uint32_t topLeft, std::uint32_t bottomRight) const;

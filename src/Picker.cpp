@@ -124,7 +124,7 @@ void Theme::apply(controls::Picker& picker) const {
             const float x = std::floor(r.width - 2 - width / 2) + shift;
             const float y = std::floor(r.height / 2) + shift;
             if (s.disabled && !contrast) {
-                arrow(p, x + 1, y + 1, p.brush(colors.background < 0x808080 ? colors.darkShadow : colors.highlight3d));
+                arrow(p, x + 1, y + 1, p.disabled_shadow());
             }
             arrow(p, x, y, p.brush(s.disabled ? t.disabled : ink));
         }

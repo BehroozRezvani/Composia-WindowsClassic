@@ -131,10 +131,17 @@ void Paint::focus(Rect r, std::uint32_t ink) const {
     }
 }
 
+Brush Paint::disabled_shadow() const {
+    // Compare the face's Rec. 709 luma to mid-gray, including tinted palettes.
+    const auto face = colors.background;
+    const auto luma = 2126 * (face >> 16) + 7152 * ((face >> 8) & 255) + 722 * (face & 255);
+    return brush(luma < 128 * 10000 ? colors.darkShadow : colors.highlight3d);
+}
+
 void Paint::caption(Label& label, std::wstring_view text, Rect r, std::uint32_t ink,
                     DWRITE_TEXT_ALIGNMENT alignment) const {
     if (state.disabled && !contrast) {
-        label.paint(draw, text, t.fontSize, {r.x + 1, r.y + 1, r.width, r.height}, brush(colors.background < 0x808080 ? colors.darkShadow : colors.highlight3d), alignment);
+        label.paint(draw, text, t.fontSize, {r.x + 1, r.y + 1, r.width, r.height}, disabled_shadow(), alignment);
     }
     label.paint(draw, text, t.fontSize, r, brush(state.disabled ? t.disabled : ink), alignment);
 }

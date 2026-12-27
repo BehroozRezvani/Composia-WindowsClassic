@@ -176,6 +176,24 @@ void buttons(Application& app) {
         .buttonFace = 0x152030, .buttonText = 0xffffff, .highlight = 0x008080, .highlightText = 0xffffff}};
     Theme{contrast, palette}.apply(*button);
     require(pixel(app, tree, 12, 13) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
+
+    // Red alone is a poor guide to the direction of the disabled relief.
+    button->set_enabled(false);
+    auto picker = std::make_shared<ui::Dropdown>(L"Open", ui::Items::strings({L"One"}));
+    picker->set_enabled(false);
+    ElementTree field(picker);
+    field.set_viewport({120, 26});
+    for (bool light : {true, false}) {
+        palette.background = light ? 0x40a0a0 : 0x992020;
+        const Theme custom{Appearance{}, palette};
+        custom.apply(*button);
+        custom.apply(*picker);
+        const auto label = pixels(app, tree, 48, 4, 54, 18);
+        const auto shadow = light ? palette.highlight3d : palette.darkShadow;
+        require(pixel(app, field, 110, 15) == shadow, "Disabled arrow ignored the face brightness");
+        require((*std::max_element(label.begin(), label.end()) > 0xaaaaaa) == light,
+                "Disabled caption ignored the face brightness");
+    }
 }
 
 void keyboard_focus(Application& app) {
