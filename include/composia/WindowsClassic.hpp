@@ -52,6 +52,7 @@ public:
     void apply(controls::Slider&) const;
     void apply(controls::Splitter&) const;
     void apply(controls::Progress&, ProgressStyle = ProgressStyle::bar) const;
+    void apply(TextBox&) const;
 
 private:
     ColorScheme colors_;
