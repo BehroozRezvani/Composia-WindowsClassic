@@ -7,18 +7,22 @@ continues to draw the outer window frame.
 
 ## Installation
 
-Place this checkout beside your app. Add these lines after `add_executable`
-and replace `my_app` with your target name.
+In an existing Composia app, add this after `add_executable`. Replace
+`my_app` with your target name.
 
 ```cmake
-add_subdirectory(../Composia-WindowsClassic windowsclassic)
+include(FetchContent)
+
+FetchContent_Declare(ComposiaWindowsClassic
+    GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
+    GIT_TAG v0.1.0)
+FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 target_link_libraries(my_app PRIVATE Composia::WindowsClassic)
 ```
 
 The theme requires Composia 0.4. CMake reuses your `Composia::Controls` target
 or installed SDK and fetches a tested revision if neither is available.
-This checkout pins [21fb0ca](https://github.com/BehroozRezvani/Composia/commit/21fb0ca939c7c0011109efbc23b76b7b7962b673).
 
 <details>
 <summary>Starting a new app</summary>
@@ -39,7 +43,11 @@ cmake_minimum_required(VERSION 3.25)
 project(my_app LANGUAGES CXX)
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 
-add_subdirectory(../Composia-WindowsClassic windowsclassic)
+include(FetchContent)
+FetchContent_Declare(ComposiaWindowsClassic
+    GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
+    GIT_TAG v0.1.0)
+FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
 target_link_libraries(my_app PRIVATE Composia::WindowsClassic)

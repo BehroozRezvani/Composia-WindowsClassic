@@ -3,8 +3,14 @@
 The overlay provides `composia-windowsclassic` and the Composia 0.4 revision it needs.
 It builds Debug and Release libraries for Windows x64.
 
-Place the theme checkout beside your app. If another overlay provides
-Composia, put this one first. If you build Composia from source, use
+From your app directory, get the overlay for this release.
+
+```powershell
+git clone --depth 1 --branch v0.1.0 https://github.com/BehroozRezvani/Composia-WindowsClassic.git vendor/Composia-WindowsClassic
+```
+
+Put this overlay first if another one also provides Composia.
+If you build Composia from source, use
 the [source instructions](../README.md#installation) instead.
 
 Add the theme to your app's `vcpkg.json` dependencies.
@@ -31,7 +37,7 @@ vcpkg checkout.
 ```powershell
 cmake -S . -B build -G "Ninja Multi-Config" -DCMAKE_CXX_COMPILER=clang-cl `
   "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
-  "-DVCPKG_OVERLAY_PORTS=$PWD/../Composia-WindowsClassic/ports" -DVCPKG_TARGET_TRIPLET=x64-windows-static
+  "-DVCPKG_OVERLAY_PORTS=$PWD/vendor/Composia-WindowsClassic/ports" -DVCPKG_TARGET_TRIPLET=x64-windows-static
 cmake --build build --config Release
 ```
 
