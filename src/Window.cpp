@@ -43,7 +43,7 @@ void Theme::apply_tree(Element& root) const {
 
 void Theme::apply(ElementWindow& window) const {
     window.elements().set_background(colors_.background);
-    window.set_dark_title_bar(dark_ && !contrast_);
+    if (window.top_level()) { window.set_dark_title_bar(dark_ && !contrast_); }
     window.set_dark_tooltips(dark_ && !contrast_);
     apply_tree(window.elements().root());
 }
