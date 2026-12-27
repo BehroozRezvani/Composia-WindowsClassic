@@ -22,6 +22,7 @@ add_library(ComposiaWindowsClassic STATIC
     src/Motion.cpp
     src/Drawing.cpp
     src/Button.cpp
+    src/Choice.cpp
 )
 add_library(Composia::WindowsClassic ALIAS ComposiaWindowsClassic)
 set_target_properties(ComposiaWindowsClassic PROPERTIES EXPORT_NAME WindowsClassic DEBUG_POSTFIX d)

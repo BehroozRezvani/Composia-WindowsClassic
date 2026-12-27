@@ -32,6 +32,7 @@ struct ColorScheme {
 };
 
 enum class ButtonStyle { standard, defaultButton, flat, link };
+enum class ToggleStyle { checkBox, toggleSwitch };
 
 // A snapshot of the UI thread's appearance. Renderers retain their own values.
 // System contrast colors take precedence over a custom palette.
@@ -45,6 +46,8 @@ public:
     [[nodiscard]] bool animations() const noexcept { return animations_; }
 
     void apply(controls::Button&, ButtonStyle = ButtonStyle::standard) const;
+    void apply(controls::Toggle&, ToggleStyle = ToggleStyle::checkBox) const;
+    void apply(controls::RadioGroup&) const;
 
 private:
     ColorScheme colors_;

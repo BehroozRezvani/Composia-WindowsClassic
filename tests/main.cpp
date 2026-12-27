@@ -178,6 +178,70 @@ void buttons(Application& app) {
     require(pixel(app, tree, 12, 13) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
 }
 
+void choices(Application& app) {
+    using Kind = PointerEvent::Kind;
+    const Theme theme{Appearance{.animations = false}};
+    const auto colors = theme.colors();
+    auto box = std::make_shared<ui::Toggle>(L"Notifications");
+    ElementTree tree(box);
+    tree.set_viewport({200, 32});
+    tree.set_background(colors.background);
+    theme.apply(*box);
+    const auto unchecked = pixels(app, tree, 2, 8, 15, 16);
+    tree.focus(box.get());
+    tree.key({VK_SPACE, true});
+    tree.key({VK_SPACE, false});
+    require(box->checked() && pixels(app, tree, 2, 8, 15, 16) != unchecked, "Keyboard checkbox selection");
+    Theme{Appearance{.animations = true}}.apply(*box, windowsclassic::ToggleStyle::toggleSwitch);
+    require(pixel(app, tree, 7, 16) == colors.highlight && pixel(app, tree, 22, 16) == colors.background,
+            "Switch track or thumb");
+    constexpr float on = 22, off = 7;
+    const auto send = [&](Kind kind, float x) {
+        tree.pointer({kind, {x, 16}, PointerEvent::Button::left});
+    };
+    int changes{};
+    auto changed = box->on_change([&](bool) { ++changes; });
+    send(Kind::down, on);
+    send(Kind::move, off);
+    require(box->drag_position() == 0 && box->accessibility()->toggle->on && changes == 0 &&
+            pixel(app, tree, off, 16) == colors.background, "Switch drag preview or committed value");
+    tree.key({VK_ESCAPE, true});
+    send(Kind::up, off);
+    require(box->checked() && !box->drag_position() && changes == 0 &&
+            pixel(app, tree, off, 16) == colors.highlight, "Escape did not snap back");
+    tree.key({VK_SPACE, true});
+    tree.key({VK_SPACE, false});
+    require(!box->checked() && pixel(app, tree, on, 16) == colors.window, "Keyboard switch should snap immediately");
+    box->set_checked(true);
+    changes = 0;
+    send(Kind::down, on);
+    send(Kind::move, off);
+    send(Kind::up, off);
+    require(!box->checked() && changes == 1 && pixel(app, tree, on, 16) == colors.window,
+            "Switch release did not commit once");
+    tree.pointer_leave();
+    const auto enabled = pixels(app, tree, 0, 4, 30, 24);
+    box->set_enabled(false);
+    require(pixels(app, tree, 0, 4, 30, 24) != enabled, "Disabled switch looks enabled");
+    box->set_enabled(true);
+    theme.apply(*box);
+    send(Kind::down, off);
+    send(Kind::move, on);
+    require(!box->drag_position(), "Checkbox kept the switch gesture");
+    send(Kind::up, on);
+
+    auto group = std::make_shared<ui::RadioGroup>(L"Sort", std::vector<std::wstring>{L"Date", L"Size"});
+    theme.apply(*group);
+    ElementTree radios(group);
+    radios.set_viewport({180, 80});
+    radios.update_layout();
+    radios.focus(group.get());
+    radios.key({VK_DOWN, true});
+    const auto r = group->option(1).viewport_bounds();
+    require(group->selected() == 1 && pixel(app, radios, 6, r.y + r.height / 2) == colors.foreground,
+            "Keyboard radio selection");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -186,6 +250,7 @@ int main(int argc, char** argv) try {
     motion();
     motion_lifetime();
     buttons(app);
+    choices(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
