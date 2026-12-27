@@ -109,9 +109,22 @@ with the Windows text size.
 
 For compact dialog sizing, call `button.set_preferred_size({});` to let the
 theme measure the label. The same applies to dropdowns and checkboxes.
-Use a detached dropdown for system slide effects. In-window popups open
-immediately. Context menus and suggestions keep the system window corners.
-Switches and circular progress indicators are Classic-style additions.
+
+Progress bars request at least 12 DIPs of height and rings request 32 DIPs.
+For a smaller indicator, call `progress.set_label_measure({})` after
+`theme.apply(progress)` and set the preferred size. Dark mode uses the
+palette's `hotlight` color for active progress. Switches and rings are
+Classic-style additions.
+
+Leave 12 DIPs at the trailing edge of scrolling content for the scrollbar.
+Lists reserve that space automatically. Without a scrollbar, Composia draws
+the focus outline behind the content. Keep a 1 DIP transparent margin for it.
+
+Use a detached dropdown for system slide effects. It opens 4 DIPs from the
+field with a flat border, thin scrollbars and single-line separators.
+In-window popups, context menus and suggestions open immediately. Context
+menus and suggestions keep the system window corners. Hovering a popup row
+outlines it. Enter still uses the selected row.
 
 ## Gallery
 
