@@ -381,6 +381,61 @@ void rows(Application& app) {
     require(pixel(app, tree, 120, 72) == theme.colors().highlight, "Selection after device loss");
 }
 
+void popups(Application& app) {
+    const Theme theme{Appearance{.dark = true, .animations = false}};
+    const auto colors = theme.colors();
+    auto picker = std::make_shared<ui::Dropdown>(L"Theme", ui::Items::strings({L"System", L"Light", L"Dark"}));
+    theme.apply(*picker);
+    auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    panel->add(picker);
+    ElementTree tree(std::make_shared<ui::PopupHost>(panel));
+    tree.set_viewport({200, 260});
+    tree.set_background(colors.background);
+    tree.update_layout();
+    const auto field = picker->viewport_bounds();
+    require(field.height >= 21 && pixel(app, tree, 0, 12) == colors.shadow &&
+            pixel(app, tree, 1, 12) == colors.darkShadow && pixel(app, tree, 120, 12) == colors.window,
+            "Dropdown height or sunken frame");
+    picker->set_selected(0);
+    require(picker->open(), "Dropdown did not open");
+    const auto b = picker->popup().viewport_bounds();
+    require(b.width == 198 && b.y == field.height + 1 && b.height == 96 && picker->focused(),
+            "Hosted dropdown geometry");
+    const auto row = [&](int i) { return pixel(app, tree, 116, b.y + i * 32 + 16); };
+    require(row(0) == colors.highlight && row(1) == colors.window, "Selected row is missing");
+    tree.pointer({PointerEvent::Kind::move, {80, b.y + 48}});
+    require(row(0) == colors.highlight && row(1) == colors.window, "Two rows look selected on hover");
+    tree.key({VK_DOWN, true});
+    require(picker->selected() == 0 && row(0) == colors.window && row(1) == colors.highlight,
+            "Arrow key should move only the preview");
+    tree.key({VK_ESCAPE, true});
+    require(!picker->expanded() && picker->selected() == 0, "Escape committed the preview");
+    picker->open();
+    tree.key({VK_DOWN, true});
+    tree.key({VK_RETURN, true});
+    require(picker->selected() == 1, "Enter did not accept the selection");
+    Theme{Appearance{.textScale = 1.5f}}.apply(*picker);
+    tree.update_layout();
+    require(picker->desired_size().width >= 96 && picker->tokens().fontSize == 16.5f,
+            "Dropdown metrics at 150% text size");
+    theme.apply(*picker);
+    auto trigger = std::make_shared<ui::Menu>(L"Additional commands", ui::Items::strings({L"Copy"}));
+    theme.apply(*trigger);
+    ElementTree button(trigger);
+    button.set_viewport({250, 40});
+    button.update_layout();
+    require(trigger->desired_size().width > 100, "Menu trigger lost its label width");
+    ui::ContextMenu menu(L"Edit", ui::Items::strings({L"Copy"}));
+    theme.apply(menu);
+    auto editor = std::make_shared<TextBox>(TextBox::Options{.name = L"Filter"});
+    ElementWindow window(app, L"Search", 200, 120, editor);
+    ui::AutoSuggest suggestions(window, editor, [](std::wstring, ui::AutoSuggest::Reply send) { send({L"London"}); });
+    theme.apply(suggestions);
+    require(picker->popup().tokens().background == colors.window &&
+            suggestions.popup().tokens().background == colors.window &&
+            suggestions.popup().tokens().foreground == colors.windowText, "Popup surface role");
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -395,6 +450,7 @@ int main(int argc, char** argv) try {
     editing(app);
     scrollbars(app);
     rows(app);
+    popups(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
