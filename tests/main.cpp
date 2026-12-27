@@ -1,0 +1,197 @@
+#include <composia/WindowsClassic.hpp>
+#include "../src/Motion.hpp"
+#include <composia/Application.hpp>
+#include <composia/ElementAccessibility.hpp>
+#include <composia/ScopedSurfaceDraw.hpp>
+#include <composia/TextBox.hpp>
+#include <composia/Picker.hpp>
+#include <composia/Progress.hpp>
+#include <composia/ElementWindow.hpp>
+#include <composia/Text.hpp>
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+#include <string_view>
+#include <vector>
+
+using namespace composia;
+namespace ui = composia::controls;
+using windowsclassic::Theme;
+
+namespace {
+void require(bool condition, const char* message) {
+    if (!condition) { throw std::runtime_error(message); }
+}
+
+// Read a patch of device pixels starting at a DIP position on the Composition atlas.
+std::vector<std::uint32_t> pixels(Application& app, ElementTree& tree, float x, float y,
+                                  UINT width, UINT height, UINT dpi = 96) {
+    using namespace winrt::Windows::Graphics::DirectX;
+    const auto& graphics = app.graphics();
+    auto surface = graphics.composition_device().CreateDrawingSurface({512, 512},
+        DirectXPixelFormat::B8G8R8A8UIntNormalized, DirectXAlphaMode::Premultiplied);
+    tree.update_layout();
+    ScopedSurfaceDraw draw{surface, graphics, dpi};
+    tree.paint(draw);
+    auto* dc = draw.context().get();
+    wil::com_ptr<ID2D1Bitmap1> copy;
+    const auto properties = D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_CPU_READ | D2D1_BITMAP_OPTIONS_CANNOT_DRAW,
+        dc->GetPixelFormat());
+    THROW_IF_FAILED(dc->CreateBitmap({width, height}, nullptr, 0, properties, copy.put()));
+    const auto offset = draw.update_offset();
+    const UINT32 left = offset.x + static_cast<UINT32>(x * dpi / 96);
+    const UINT32 top = offset.y + static_cast<UINT32>(y * dpi / 96);
+    const D2D1_RECT_U source{left, top, left + width, top + height};
+    // CopyFromRenderTarget requires an empty clip stack. Restore the surface clip before finish.
+    dc->PopAxisAlignedClip();
+    const HRESULT copied = copy->CopyFromRenderTarget(nullptr, dc, &source);
+    dc->PushAxisAlignedClip(draw.update_bounds(), D2D1_ANTIALIAS_MODE_ALIASED);
+    THROW_IF_FAILED(copied);
+    draw.finish();
+    std::vector<std::uint32_t> result(width * height);
+    D2D1_MAPPED_RECT data;
+    THROW_IF_FAILED(copy->Map(D2D1_MAP_OPTIONS_READ, &data));
+    for (UINT row = 0; row < height; ++row) {
+        for (UINT col = 0; col < width; ++col) {
+            const auto* b = data.bits + row * data.pitch + 4 * col;
+            result[row * width + col] = (b[2] << 16) | (b[1] << 8) | b[0];
+        }
+    }
+    THROW_IF_FAILED(copy->Unmap());
+    return result;
+}
+
+std::uint32_t pixel(Application& app, ElementTree& tree, float x, float y, UINT dpi = 96) {
+    return pixels(app, tree, x, y, 1, 1, dpi).front();
+}
+
+void motion() {
+    using namespace windowsclassic::detail;
+    using namespace std::chrono_literals;
+    require(!Theme{Appearance{.animations = false}}.animations(), "Ignored the system motion preference");
+    require(!Theme{Appearance{.highContrast = true}}.animations(), "Contrast enabled motion");
+    constexpr PopupEffects off{false, true, true, true};
+    constexpr PopupEffects comboOnly{true, true, false, true};
+    constexpr PopupEffects menuOnly{true, false, true, false};
+    constexpr PopupEffects fade{true, true, true, true};
+    require(off.choose(false) == PopupEffect::none && off.choose(true) == PopupEffect::none, "UI effects disabled");
+    require(comboOnly.choose(false) == PopupEffect::slide && comboOnly.choose(true) == PopupEffect::none,
+            "Menu master switch did not override fade");
+    require(menuOnly.choose(false) == PopupEffect::none && menuOnly.choose(true) == PopupEffect::slide,
+            "Menu and combo preferences crossed");
+    require(fade.choose(false) == PopupEffect::slide && fade.choose(true) == PopupEffect::fade,
+            "Only menus should fade");
+    require(slide_origin(72, 100, 80) == -72 && slide_origin(72, -60, 40) == 72 && popupDuration == 200ms,
+            "A popup should slide away from its trigger");
+    require(marquee_frame(29ms, marqueeInterval).step == 0 && marquee_frame(30ms, marqueeInterval).step == 1 &&
+            marquee_frame(94ms, marqueeInterval).step == 3 && marquee_frame(94ms, marqueeInterval).delay == 26 &&
+            marquee_frame(89ms, ringInterval).step == 0 && marquee_frame(90ms, ringInterval).step == 1,
+            "Marquee and ring must keep independent intervals");
+}
+
+// Pump the desktop dispatcher until a renderer damages the tree. A missing tick
+// fails on the deadline, independent of the machine's frame rate.
+void next_frame(ElementTree& tree) {
+    const auto deadline = GetTickCount64() + 3000;
+    while (!tree.take_dirty_bounds()) {
+        require(GetTickCount64() < deadline, "An animation did not request another frame");
+        MsgWaitForMultipleObjectsEx(0, nullptr, 30, QS_ALLINPUT, MWMO_INPUTAVAILABLE);
+        MSG message{};
+        while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&message);
+            DispatchMessageW(&message);
+        }
+    }
+}
+
+void motion_lifetime() {
+    using windowsclassic::detail::Motion;
+    auto target = std::make_shared<Element>();
+    ElementTree tree(target);
+    tree.set_viewport({50, 50});
+    (void)tree.take_dirty_bounds();
+    bool stale{};
+    for (int i = 0; i < 100; ++i) {
+        Motion abandoned{true};
+        abandoned.request([&] { stale = true; }, 1);
+    }
+    Motion reduced{false};
+    reduced.request([&] { stale = true; }, 1);
+    Motion live{true};
+    int paints{};
+    live.request([&] { stale = true; }, 500);
+    live.request([&] { ++paints; target->invalidate(); }, 16);
+    next_frame(tree);
+    require(!stale && paints == 1, "A cancelled or superseded repaint ran");
+}
+
+void buttons(Application& app) {
+    using namespace windowsclassic;
+    for (bool dark : {false, true}) {
+        const Theme theme{Appearance{.dark = dark, .animations = false}};
+        const auto colors = theme.colors();
+        if (!dark) {
+            require(colors.background == 0xd4d0c8 && colors.highlight == 0x0a246a && colors.window == 0xffffff,
+                    "Windows Classic system colors");
+        }
+        auto button = std::make_shared<ui::Button>(L"OK", [] {});
+        ElementTree tree(button);
+        tree.set_viewport({150, 26});
+        tree.set_background(colors.background);
+        theme.apply(*button);
+        require(pixel(app, tree, 8, 13, 144) == colors.background && button->desired_size().height >= 23 &&
+                button->desired_size().width >= 75, "Classic button metrics or face at 150% DPI");
+        const auto across = pixels(app, tree, 0, 13, 150, 1);
+        require(across[0] == colors.highlight3d && across[1] == colors.background &&
+                across[148] == colors.shadow && across[149] == colors.darkShadow, "Raised bevel");
+        tree.pointer({PointerEvent::Kind::move, {50, 13}});
+        require(pixels(app, tree, 0, 13, 150, 1) == across, "A standard button changed on hover");
+        tree.pointer({PointerEvent::Kind::down, {50, 13}, PointerEvent::Button::left});
+        require(pixel(app, tree, 0, 13) == colors.shadow && pixel(app, tree, 149, 13) == colors.shadow,
+                "Pressed button kept its raised edge");
+        tree.pointer({PointerEvent::Kind::up, {50, 13}, PointerEvent::Button::left});
+        tree.pointer_leave();
+        theme.apply(*button, ButtonStyle::defaultButton);
+        require(pixel(app, tree, 0, 13) == colors.foreground, "Default button lost its outer frame");
+        theme.apply(*button, ButtonStyle::flat);
+        const auto idle = pixel(app, tree, 0, 13);
+        tree.pointer({PointerEvent::Kind::move, {50, 13}});
+        require(pixel(app, tree, 0, 13) != idle, "Flat button did not rise on hover");
+        tree.pointer_leave();
+        theme.apply(*button, ButtonStyle::link);
+        require(pixel(app, tree, 75, 19) != colors.background, "Missing link underline");
+        theme.apply(*button);
+        const auto label = pixels(app, tree, 50, 4, 50, 18);
+        button->set_enabled(false);
+        require(pixels(app, tree, 50, 4, 50, 18) != label, "Disabled text still appears active");
+    }
+    auto palette = ColorScheme::light();
+    palette.background = 0x86a6be;
+    auto button = std::make_shared<ui::Button>(L"Save", [] {});
+    ElementTree tree(button);
+    tree.set_viewport({150, 26});
+    Theme{Appearance{}, palette}.apply(*button);
+    require(pixel(app, tree, 9, 13) == palette.background, "Custom palette did not outlive Theme");
+    const Appearance contrast{.highContrast = true, .colors = {.window = 0x010203, .windowText = 0xffffff,
+        .buttonFace = 0x152030, .buttonText = 0xffffff, .highlight = 0x008080, .highlightText = 0xffffff}};
+    Theme{contrast, palette}.apply(*button);
+    require(pixel(app, tree, 12, 13) == contrast.colors.buttonFace, "Contrast colors lost to custom colors");
+}
+
+}
+
+int main(int argc, char** argv) try {
+    const std::string_view mode = argc > 1 ? argv[1] : "";
+    Application app{mode == "--warp"};
+    motion();
+    motion_lifetime();
+    buttons(app);
+    app.close();
+    return 0;
+} catch (const winrt::hresult_error& error) {
+    std::wcerr << error.message().c_str() << L'\n';
+    return 1;
+} catch (const std::exception& error) {
+    std::cerr << error.what() << '\n';
+    return 1;
+}
