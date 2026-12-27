@@ -13,10 +13,11 @@ using namespace detail;
 void bar(const Paint& p, Rect r, std::optional<float> fraction, float step) {
     const auto& c = p.colors;
     p.fill(r, p.brush(c.background));
-    p.edge(r, c.shadow, c.highlight3d);
-    const auto inner = inset(r, 2);
-    if (inner.width <= 0 || inner.height <= 0) { return; }
-    const auto ink = p.brush(p.state.disabled ? p.t.disabled : c.highlight);
+    // When a parent constrains the bar below its measured size, keep the blocks.
+    const bool framed = r.width > 4 && r.height > 4;
+    if (framed) { p.edge(r, c.shadow, c.highlight3d); }
+    const auto inner = framed ? inset(r, 2) : r;
+    const auto ink = p.brush(p.state.disabled ? p.t.disabled : p.t.accent);
     if (fraction) {
         const float end = inner.width * *fraction;
         if (end <= 0) { return; }
@@ -64,6 +65,9 @@ void ring(const Paint& p, Rect r, std::optional<float> fraction, float step) {
 
 void Theme::apply(controls::Progress& progress, ProgressStyle style) const {
     progress.set_tokens(tokens_);
+    progress.set_label_measure([style](std::wstring_view) {
+        return style == ProgressStyle::ring ? layout::Size{32, 32} : layout::Size{0, 12};
+    });
     progress.set_renderer([&progress, style, colors = colors_, contrast = contrast_,
                            motion = Motion{animations_}, busyStart = std::optional<Time>{}]
         (ScopedSurfaceDraw& draw, const controls::Control& control, State s, const StyleTokens& t) mutable {

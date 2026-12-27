@@ -308,6 +308,27 @@ void ranges(Application& app) {
 }
 
 void progress(Application& app) {
+    auto stack = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    auto measured = std::make_shared<ui::Progress>(L"Copy", 0, 100, 50);
+    stack->add(measured);
+    ElementTree stackTree(stack);
+    stackTree.set_viewport({96, 64});
+    const Theme classic{Appearance{.animations = false}};
+    classic.apply_tree(*stack);
+    stackTree.update_layout();
+    require(measured->bounds().height == 12 && pixel(app, stackTree, 3, 6) == classic.colors().highlight,
+            "The default progress bar has no room for its blocks");
+    measured->set_value(std::nullopt);
+    require(pixel(app, stackTree, 48, 6) == classic.colors().highlight, "The default busy bar is empty");
+    classic.apply(*measured, windowsclassic::ProgressStyle::ring);
+    stackTree.update_layout();
+    require(measured->bounds().height == 32 && pixel(app, stackTree, 48, 2) == classic.colors().highlight,
+            "The default ring is clipped");
+    measured->set_preferred_size({100, 20});
+    classic.apply(*measured);
+    stackTree.update_layout();
+    require(measured->bounds().height == 20, "Restyling ignored a taller bar");
+
     auto bar = std::make_shared<ui::Progress>(L"Copy", 20, 80, 50);
     ElementTree tree(bar);
     tree.set_viewport({100, 12});
@@ -318,6 +339,13 @@ void progress(Application& app) {
     require(line[0] == look.colors().shadow && line[3] == ink && line[8] == look.colors().background &&
             line[11] == ink && line[80] != ink && line[99] == look.colors().highlight3d,
             "Segmented progress, gaps or recessed edge");
+    tree.set_background(0xabcdef);
+    for (auto size : {layout::Size{100, 0}, layout::Size{0, 12}}) {
+        tree.set_viewport(size);
+        require(pixel(app, tree, 1, 2) == 0xabcdef, "An empty progress viewport painted outside its bounds");
+    }
+    tree.set_viewport({100, 4});
+    require(pixel(app, tree, 1, 2) == ink, "A constrained bar lost its value");
     tree.set_viewport({40, 40});
     look.apply(*bar, windowsclassic::ProgressStyle::ring);
     require(pixel(app, tree, 37, 20) == ink && pixel(app, tree, 2, 20) != ink, "Ring range or direction");
