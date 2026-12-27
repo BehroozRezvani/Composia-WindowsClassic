@@ -15,7 +15,7 @@ include(FetchContent)
 
 FetchContent_Declare(ComposiaWindowsClassic
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
-    GIT_TAG v0.1.0)
+    GIT_TAG v0.1.1)
 FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 target_link_libraries(my_app PRIVATE Composia::WindowsClassic)
@@ -46,7 +46,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(FetchContent)
 FetchContent_Declare(ComposiaWindowsClassic
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
-    GIT_TAG v0.1.0)
+    GIT_TAG v0.1.1)
 FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
@@ -125,8 +125,9 @@ palette's `hotlight` color for active progress. Switches and rings are
 Classic-style additions.
 
 Leave 12 DIPs at the trailing edge of scrolling content for the scrollbar.
-Lists reserve that space automatically. Without a scrollbar, Composia draws
-the focus outline behind the content. Keep a 1 DIP transparent margin for it.
+Lists reserve that space automatically. For focus cues above opaque content,
+use a Composia SDK with `ScrollView::set_overlay_renderer`. With older SDKs,
+leave a 1 DIP transparent margin when the scrollbar is hidden or the content fits.
 
 Use a detached dropdown for system slide effects. It opens 4 DIPs from the
 field with a flat border, thin scrollbars and single-line separators.

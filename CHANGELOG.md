@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.1 - 2026-12-27
+
+- Keep the viewport focus ring above opaque content when the scrollbar
+  is hidden or the content fits. Lists use this ring until a row is current.
+- Use Composia `0f6d45e` for CMake and vcpkg. If you provide your own SDK,
+  update it to a revision with `ScrollView::set_overlay_renderer`, then rebuild
+  the theme and your app.
+
 ## 0.1.0 - 2026-12-27
 
 - Add `Composia::WindowsClassic` with Windows Standard and dark palettes,
