@@ -242,6 +242,40 @@ void choices(Application& app) {
             "Keyboard radio selection");
 }
 
+void ranges(Application& app) {
+    const Theme theme{Appearance{.dark = true, .animations = false}};
+    const auto colors = theme.colors();
+    for (auto axis : {layout::Axis::horizontal, layout::Axis::vertical}) {
+        const bool vertical = axis == layout::Axis::vertical;
+        auto slider = std::make_shared<ui::Slider>(L"Gain", -50, 50, 25, 1, 10, axis);
+        theme.apply(*slider);
+        ElementTree tree(slider);
+        tree.set_background(colors.background);
+        tree.set_viewport(vertical ? layout::Size{40, 200} : layout::Size{200, 40});
+        auto sample = [&](float along, float across) {
+            return pixel(app, tree, vertical ? across : along, vertical ? along : across);
+        };
+        const float pos = vertical ? 50.f : 150.f;
+        require(sample(pos, 19) == colors.background && sample(100, 19) == colors.darkShadow, "Slider thumb or slot");
+        require(sample(pos - 5, 18) == colors.highlight3d && sample(pos + 5, 18) == colors.darkShadow,
+                "Missing raised grip");
+        slider->set_value(vertical ? 50 : -50);
+        require(sample(7, 19) == colors.background && sample(pos, 19) == colors.darkShadow,
+                "Clipped endpoint or stale thumb");
+
+        auto splitter = std::make_shared<ui::Splitter>(L"Divider", 0, 200, 100, axis);
+        theme.apply(*splitter);
+        ElementTree panes(splitter);
+        panes.set_background(colors.window);
+        panes.set_viewport(vertical ? layout::Size{200, 9} : layout::Size{9, 200});
+        const auto grip = pixels(app, panes, 0, 0, 9, 9);
+        require(grip[0] == colors.background && grip[40] != grip[0], "Raised divider");
+        panes.pointer({PointerEvent::Kind::down, {4, 4}, PointerEvent::Button::left});
+        require(pixels(app, panes, 0, 0, 9, 9) != grip, "The divider did not react to a press");
+        panes.pointer({PointerEvent::Kind::up, {4, 4}, PointerEvent::Button::left});
+    }
+}
+
 }
 
 int main(int argc, char** argv) try {
@@ -251,6 +285,7 @@ int main(int argc, char** argv) try {
     motion_lifetime();
     buttons(app);
     choices(app);
+    ranges(app);
     app.close();
     return 0;
 } catch (const winrt::hresult_error& error) {
