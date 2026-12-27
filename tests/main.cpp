@@ -200,7 +200,7 @@ void buttons(Application& app) {
 void keyboard_focus(Application& app) {
     const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
         .buttonFace = 0xffffff, .buttonText = 0, .highlight = 0x003399, .highlightText = 0xffffff}}};
-    const auto check = [&](std::shared_ptr<ui::Control> control) {
+    const auto check = [&](const auto& control) {
         ElementWindow window(app, L"Focus", 200, 90, control);
         theme.apply(window);
         auto& tree = window.elements();
@@ -210,6 +210,27 @@ void keyboard_focus(Application& app) {
         SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
         require(control->focus_visible() && pixels(app, tree, 0, 0, 140, 9) != idle,
                 "High contrast focus is invisible");
+        if constexpr (requires { control->set_overlay_renderer({}); }) {
+            if (control->scroll_limit() == 0) { return; }
+            control->set_scrollbar(false);
+            require(pixels(app, tree, 0, 0, 140, 9) != idle, "Hiding the scrollbar hid the focus ring");
+            control->set_scrollbar(true);
+            tree.set_viewport({180, 400});
+            require(pixels(app, tree, 0, 0, 140, 9) != idle && control->scroll_limit() == 0,
+                    "The focus ring disappeared when the content fit");
+            tree.focus(nullptr);
+            require(pixels(app, tree, 0, 0, 140, 9) == idle, "The scroll view kept its focus ring after losing focus");
+            if constexpr (requires { control->current(); }) {
+                tree.focus(control.get());
+                (void)pixels(app, tree, 0, 0, 140, 9);
+                (void)tree.take_dirty_bounds();
+                tree.key({VK_DOWN, true});
+                (void)pixels(app, tree, 0, 0, 140, 9);
+                const auto damage = tree.take_dirty_bounds();
+                require(control->current() && damage && damage->height >= control->bounds().height,
+                        "Navigating to a row left part of the viewport outline behind");
+            }
+        }
     };
     auto button = std::make_shared<ui::Button>(L"Print", [] {});
     ElementWindow window(app, L"Print", 200, 90, button);
@@ -233,6 +254,16 @@ void keyboard_focus(Application& app) {
     page->set_preferred_size({180, 200});
     view->set_content(page);
     check(view);
+
+    auto cards = ui::Items::strings({L"One", L"Two", L"Three"});
+    cards.content = [](std::size_t) {
+        return std::make_shared<Panel>([](ScopedSurfaceDraw& draw, layout::Size size) {
+            draw.context()->FillRectangle({0, 0, size.width, size.height}, draw.solid_brush(0x404040));
+        });
+    };
+    [&](const auto& list) {
+        if constexpr (requires { list->set_overlay_renderer({}); }) { check(list); }
+    }(std::make_shared<ui::List>(L"Cards", cards, 40, 40));
 }
 
 void choices(Application& app) {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <utility>
 
 namespace composia::windowsclassic {
 namespace detail {
@@ -59,12 +60,27 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
 }
 }
 
+namespace {
+// Older 0.4 SDKs can only paint above children through the scrollbar.
+template<class View>
+concept HasOverlay = requires(View& view) { view.set_overlay_renderer({}); };
+
+constexpr bool hasOverlay = HasOverlay<controls::ScrollView>;
+
+template<class View>
+void set_focus_renderer(View& view, controls::Control::Renderer paint) {
+    if constexpr (HasOverlay<View>) { view.set_overlay_renderer(std::move(paint)); }
+    else { view.set_renderer(std::move(paint)); }
+}
+}
+
 void Theme::apply(controls::ScrollView& view) const {
     view.set_tokens(tokens_);
-    view.set_renderer([colors = colors_, contrast = contrast_]
+    if constexpr (hasOverlay) { view.set_renderer({}); }
+    set_focus_renderer(view, [colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& t) {
         const auto& view = static_cast<const controls::ScrollView&>(c);
-        if (!view.scrollbar() || view.scroll_limit() == 0) {
+        if (hasOverlay || !view.scrollbar() || view.scroll_limit() == 0) {
             detail::Paint{draw, t, s, colors, contrast}.focus(detail::bounds(c), t.foreground);
         }
     });
@@ -83,8 +99,9 @@ void Theme::apply(controls::ScrollView& view) const {
                                     : layout::Rect{bar.thumb.x, track.y, bar.thumb.width, breadth};
         p.fill(track, p.brush(contrast ? colors.window : colors.light3d));
         p.raised(thumb, bar.dragging);
-        // The scrollbar pass runs over opaque children. Lists draw their own row cues.
-        if (p.state.focusVisible && !dynamic_cast<const controls::List*>(&view)) { p.focus(r, t.foreground); }
+        if (!hasOverlay && p.state.focusVisible && !dynamic_cast<const controls::List*>(&view)) {
+            p.focus(r, t.foreground);
+        }
     });
 }
 
@@ -97,11 +114,18 @@ void Theme::apply(controls::List& list) const {
     }
     list.set_tokens(t);
     list.set_reserve_scrollbar_gutter(true);
-    list.set_renderer([&list, colors = colors_, contrast = contrast_, outlined = false]
+    if constexpr (hasOverlay) {
+        list.set_renderer([](ScopedSurfaceDraw& draw, const controls::Control& c, controls::State,
+                             const controls::StyleTokens& t) {
+            const auto b = c.bounds();
+            draw.context()->FillRectangle({0, 0, b.width, b.height}, draw.solid_brush(t.background));
+        });
+    }
+    set_focus_renderer(list, [&list, colors = colors_, contrast = contrast_, outlined = false]
         (ScopedSurfaceDraw& draw, const controls::Control& c, controls::State s, const controls::StyleTokens& tokens) mutable {
             const auto r = detail::bounds(c);
             const detail::Paint p{draw, tokens, s, colors, contrast};
-            p.fill(r, p.brush(tokens.background));
+            if constexpr (!hasOverlay) { p.fill(r, p.brush(tokens.background)); }
             const bool show = s.focusVisible && !list.current();
             // Moving to a heading can invalidate only one row. Clear the old full-list cue too.
             if (outlined && !show) { list.invalidate(); }
