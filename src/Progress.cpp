@@ -64,7 +64,9 @@ void ring(const Paint& p, Rect r, std::optional<float> fraction, float step) {
 }
 
 void Theme::apply(controls::Progress& progress, ProgressStyle style) const {
-    progress.set_tokens(tokens_);
+    auto tokens = tokens_;
+    if (dark_ && !contrast_) { tokens.accent = colors_.hotlight; }
+    progress.set_tokens(tokens);
     progress.set_label_measure([style](std::wstring_view) {
         return style == ProgressStyle::ring ? layout::Size{32, 32} : layout::Size{0, 12};
     });

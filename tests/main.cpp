@@ -359,6 +359,20 @@ void progress(Application& app) {
     }
     bar->set_value(20);
     require(pixel(app, tree, 20, 2) != ink, "Busy motion ran into an empty ring");
+
+    const Theme dark{Appearance{.dark = true, .animations = false}};
+    bar->set_value(50);
+    dark.apply(*bar);
+    tree.set_viewport({100, 12});
+    require(pixel(app, tree, 3, 6) == dark.colors().hotlight, "Dark progress blocks need a light fill");
+    tree.set_viewport({40, 40});
+    dark.apply(*bar, windowsclassic::ProgressStyle::ring);
+    require(pixel(app, tree, 37, 20) == dark.colors().hotlight, "Dark ring needs a light fill");
+    const Theme contrast{Appearance{.dark = true, .highContrast = true,
+        .colors = {.highlight = 0x12ab34, .hotlight = 0xff00ff}}};
+    contrast.apply(*bar);
+    tree.set_viewport({100, 12});
+    require(pixel(app, tree, 3, 6) == contrast.colors().highlight, "Contrast progress lost its system color");
 }
 
 void editing(Application& app) {
