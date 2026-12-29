@@ -66,12 +66,20 @@ endif()
 
 if(COMPOSIA_WINDOWSCLASSIC_INSTALL)
     include(CMakePackageConfigHelpers)
+    include(cmake/SdkHeaders.cmake)
+    _windowsclassic_sdk_headers(_windowsclassic_headers)
+    if(NOT _windowsclassic_headers)
+        message(FATAL_ERROR "Cannot locate Composia headers for the installed package.")
+    endif()
+    configure_file(cmake/ComposiaWindowsClassicConfig.cmake.in ComposiaWindowsClassicConfig.cmake @ONLY)
+
     set(package_dir "${CMAKE_INSTALL_LIBDIR}/cmake/ComposiaWindowsClassic")
     install(TARGETS ComposiaWindowsClassic EXPORT ComposiaWindowsClassicTargets)
     install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
     install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/ComposiaWindowsClassic)
     install(EXPORT ComposiaWindowsClassicTargets NAMESPACE Composia:: DESTINATION ${package_dir})
     write_basic_package_version_file(ComposiaWindowsClassicConfigVersion.cmake COMPATIBILITY SameMinorVersion)
-    install(FILES cmake/RequireComposia.cmake cmake/ComposiaWindowsClassicConfig.cmake
+    install(FILES cmake/RequireComposia.cmake cmake/SdkHeaders.cmake
+        "${CMAKE_CURRENT_BINARY_DIR}/ComposiaWindowsClassicConfig.cmake"
         "${CMAKE_CURRENT_BINARY_DIR}/ComposiaWindowsClassicConfigVersion.cmake" DESTINATION ${package_dir})
 endif()

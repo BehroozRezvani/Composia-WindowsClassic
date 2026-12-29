@@ -23,6 +23,7 @@ target_link_libraries(my_app PRIVATE Composia::WindowsClassic)
 
 The theme requires Composia 0.4. CMake reuses your `Composia::Controls` target
 or installed SDK and fetches a tested revision if neither is available.
+If you use a prebuilt theme, rebuild it when you change the Composia SDK.
 
 <details>
 <summary>Starting a new app</summary>
