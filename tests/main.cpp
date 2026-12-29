@@ -510,6 +510,40 @@ void scrollbars(Application& app) {
     }
 }
 
+void popup_row_focus(Application& app, const Theme& theme, const ui::Items& items) {
+    auto field = std::make_shared<ui::Dropdown>(L"City", items);
+    field->set_selected(0);
+    auto stack = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::stack});
+    stack->add(field);
+    ElementWindow window(app, L"Popup", 180, 230, std::make_shared<ui::PopupHost>(stack));
+    theme.apply(*field);
+    auto& tree = window.elements();
+    tree.set_viewport({180, 230});
+    tree.update_layout();
+    tree.focus(field.get());
+    SendMessageW(window.hwnd(), WM_KEYDOWN, VK_SHIFT, 0);
+    require(field->open(), "Dropdown did not open");
+    const auto& popup = field->popup();
+    auto check = [&](std::size_t current) {
+        tree.update_layout();
+        require(popup.current() == current, "Wrong current row");
+        const auto b = popup.viewport_bounds();
+        for (UINT dpi : {96u, 192u}) {
+            for (std::size_t i : {0u, 1u}) {
+                const auto y = b.y + popup.row_bounds(i).y;
+                const auto edge = pixel(app, tree, b.x + 71, y, dpi);
+                require(edge == (i == current ? 0x003399u : i ? 0xffffffu : 0x404040u),
+                        "The popup focus cue did not follow the current row over opaque content");
+            }
+        }
+    };
+    check(0);
+    SendMessageW(window.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+    check(1);
+    SendMessageW(window.hwnd(), WM_KEYDOWN, VK_ESCAPE, 0);
+    require(!field->expanded() && field->selected() == 0, "Escape committed the preview");
+}
+
 void row_focus(Application& app) {
     const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
         .buttonFace = 0, .buttonText = 0xffffff, .highlight = 0x003399, .highlightText = 0xffffff}}};
@@ -539,6 +573,7 @@ void row_focus(Application& app) {
             list->replace_items(items, std::nullopt, 1);
             require(!list->selected() && list->current() == 1 && pixel(app, tree, 70, 40) == 0xffffff &&
                     pixel(app, tree, 71, 40) == 0, "Focus on an unselected row used the selection colors");
+            popup_row_focus(app, theme, items);
             list->set_row_renderer({});
             require(pixel(app, tree, 71, 40) == 0xffffff, "Replacing the row renderer kept the theme's focus ring");
             theme.apply(*list);
