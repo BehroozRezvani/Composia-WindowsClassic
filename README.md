@@ -116,7 +116,7 @@ constructing a dropdown for compact menus. Scale custom list row heights
 with the Windows text size.
 
 For compact dialog sizing, call `button.set_preferred_size({});` to let the
-theme measure the label. The same applies to dropdowns and checkboxes.
+theme measure the label. Checkboxes and unselected dropdowns also measure their labels.
 
 Progress bars request at least 12 DIPs of height and rings request 32 DIPs.
 For a smaller indicator, call `progress.set_label_measure({})` after

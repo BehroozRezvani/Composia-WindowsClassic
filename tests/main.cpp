@@ -544,6 +544,39 @@ void popup_row_focus(Application& app, const Theme& theme, const ui::Items& item
     require(!field->expanded() && field->selected() == 0, "Escape committed the preview");
 }
 
+void dropdown_size(Application&) {
+    auto measure = [](const wchar_t* name, float scale) {
+        auto field = std::make_shared<ui::Dropdown>(name, ui::Items::strings({L"Small"}));
+        field->set_selected(0);
+        field->set_preferred_size({120, 32});
+        Theme{Appearance{.textScale = scale}}.apply(*field);
+        ElementTree tree(field);
+        tree.set_viewport({800, 200});
+        tree.update_layout();
+        const auto selected = field->desired_size();
+        if (*name) {
+            field->set_selected({});
+            tree.update_layout();
+            require(field->desired_size().width > selected.width, "Clearing the selection clipped the placeholder");
+            field->set_selected(0);
+            tree.update_layout();
+            require(field->desired_size().width == selected.width, "The hidden placeholder kept its width");
+            field->set_items(ui::Items::strings({L"Large"}));
+            tree.update_layout();
+            require(field->desired_size().width > selected.width, "Replacing items clipped the placeholder");
+        }
+        return selected;
+    };
+    constexpr auto name = L"Choose the document typography";
+    const auto normal = measure(name, 1);
+    const auto large = measure(L"", 2.25f);
+    require(large.width > normal.width, "The minimum dropdown width ignored text scaling");
+    require(normal.width == 120 && large.width == measure(name, 2.25f).width,
+            "An accessible name widened the selected field");
+    require(large.height > normal.height && large.height >= 36,
+            "A dropdown without a name clipped its scaled selection");
+}
+
 void row_focus(Application& app) {
     const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
         .buttonFace = 0, .buttonText = 0xffffff, .highlight = 0x003399, .highlightText = 0xffffff}}};
@@ -797,6 +830,7 @@ int main(int argc, char** argv) try {
     disabled_rich_text(app);
     editing(app);
     scrollbars(app);
+    dropdown_size(app);
     row_focus(app);
     rows(app);
     popups(app);

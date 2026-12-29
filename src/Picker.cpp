@@ -94,8 +94,20 @@ void arrow(const Paint& p, float x, float y, Brush ink) {
 void Theme::apply(controls::Picker& picker) const {
     const bool menu = picker.popup().role() == controls::ListRole::menu;
     picker.set_tokens(tokens_);
-    auto label = Label::attach(picker, tokens_.fontSize, 27, menu ? 23.f : 21.f, DWRITE_TEXT_ALIGNMENT_LEADING,
-                               menu ? 75.f : 96 * tokens_.fontSize / 11);
+    auto label = menu ? Label::attach(picker, tokens_.fontSize, 27, 23, DWRITE_TEXT_ALIGNMENT_LEADING, 75)
+                      : std::make_shared<Label>();
+    if (!menu) {
+        // The name is visible only while the selection is empty. Keep the
+        // subscription for exactly as long as this measurement is installed.
+        auto changed = std::make_shared<Connection>(picker.on_selection([&picker](auto) {
+            picker.invalidate_measure();
+        }));
+        picker.set_label_measure([&picker, changed, label, font = tokens_.fontSize](std::wstring_view text) {
+            const float placeholder = picker.selected() ? 0.f : label->measure(text, font).width + 27;
+            return layout::Size{std::max(96 * font / 11, placeholder),
+                                std::max(21.f, std::ceil(font * 15 / 11) + 6)};
+        });
+    }
     picker.set_renderer([label, menu, colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, const controls::Control& c, State s, const StyleTokens& t) {
         const auto& trigger = static_cast<const controls::Picker&>(c);
