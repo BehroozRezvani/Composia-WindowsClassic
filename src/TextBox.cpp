@@ -9,14 +9,32 @@ COLORREF color(std::uint32_t rgb) {
 }
 
 // Rich Edit supplies the glyph coverage, including shaping, scrolling and password masking.
-// Recolor its transparent layer without restyling the document during paint.
-void disabled_text(ScopedSurfaceDraw& draw, TextBox& editor, std::uint32_t color) {
+// Recolor plain glyphs without changing the document during paint.
+void disabled_text(ScopedSurfaceDraw& draw, TextBox& editor, std::uint32_t color, bool contrast) {
     auto* dc = draw.context().get();
+    const auto r = editor.bounds();
+    auto layer = D2D1::LayerParameters1({0, 0, r.width, r.height});
+    const bool rich = [](const auto& options) {
+        if constexpr (requires { options.richText; }) { return options.richText; }
+        return false;
+    }(editor.options());
+    // Tinting the entire alpha mask would turn images and highlights into blocks.
+    if (rich) {
+        // Retain full document contrast when the user has requested it.
+        if (contrast) {
+            editor.draw_text(draw);
+            return;
+        }
+        layer.opacity = .5f;
+        dc->PushLayer(layer, nullptr);
+        const auto pop = wil::scope_exit([&] { dc->PopLayer(); });
+        editor.draw_text(draw);
+        return;
+    }
     wil::com_ptr<ID2D1Effect> ink;
     THROW_IF_FAILED(dc->CreateEffect(CLSID_D2D1Flood, ink.put()));
     THROW_IF_FAILED(ink->SetValue(D2D1_FLOOD_PROP_COLOR, D2D1::ColorF(color)));
-    const auto r = editor.bounds();
-    dc->PushLayer(D2D1::LayerParameters1({0, 0, r.width, r.height}), nullptr);
+    dc->PushLayer(layer, nullptr);
     const auto pop = wil::scope_exit([&] { dc->PopLayer(); });
     editor.draw_text(draw);
     dc->DrawImage(ink.get(), D2D1_INTERPOLATION_MODE_LINEAR, D2D1_COMPOSITE_MODE_SOURCE_IN);
@@ -41,7 +59,7 @@ void Theme::apply(TextBox& box) const {
         // Name is the automation label. Applications place visible labels above the field.
         p.sunken(detail::bounds(editor), s.disabled);
         if (s.disabled) {
-            disabled_text(draw, editor, t.disabled);
+            disabled_text(draw, editor, t.disabled, contrast);
         } else {
             editor.draw_text(draw);
             editor.draw_caret(draw);
