@@ -26,7 +26,7 @@ endif()
 include(FetchContent)
 FetchContent_Declare(composia
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia.git
-    GIT_TAG 0f6d45eb7ca4ed952d9cbaf5c53dcb33b6c53ca4
+    GIT_TAG 93e7dd88c08e858007bf8df0a2463f3e6d45f0b6
     GIT_SUBMODULES "")
 
 # An installed theme must be able to resolve its public dependency.

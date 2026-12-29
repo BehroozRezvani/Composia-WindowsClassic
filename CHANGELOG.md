@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.2 - 2026-12-29
+
+- Keep the current row's focus cue above opaque content. This uses the second
+  renderer in `List::set_row_renderer`. Supplying your own row renderer also
+  replaces the focus cue.
+- Use Composia `93e7dd8` for CMake and vcpkg. If you provide your own SDK,
+  update it to that revision, then rebuild the theme and your app.
+
 ## 0.1.1 - 2026-12-27
 
 - Keep the viewport focus ring above opaque content when the scrollbar

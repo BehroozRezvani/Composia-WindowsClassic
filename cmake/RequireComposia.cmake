@@ -15,7 +15,7 @@ function(windowsclassic_require_api target header method)
         endif()
     endforeach()
     set(_windowsclassic_error
-        "Composia Windows Classic needs Composia 0.4 with ${method} (tested with 0f6d45e). Update your Composia target or installed SDK, or put the WindowsClassic overlay first."
+        "Composia Windows Classic needs Composia 0.4 with ${method} (tested with 93e7dd8). Update your Composia target or installed SDK, or put the WindowsClassic overlay first."
         PARENT_SCOPE)
 endfunction()
 set(_windowsclassic_error "")
