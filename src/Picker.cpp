@@ -182,7 +182,13 @@ void Theme::apply(controls::Picker& picker) const {
 }
 
 void Theme::apply(controls::ContextMenu& menu) const {
-    menu.set_tokens(popup_tokens(*this, true));
+    const auto palette = popup_tokens(*this, true);
+    menu.set_tokens(palette);
+    []([[maybe_unused]] auto& target, [[maybe_unused]] float fontSize) {
+        if constexpr (requires { target.set_measure({}); }) {
+            target.set_measure([fontSize](const controls::List& list) { return measure_menu(list, fontSize); });
+        }
+    }(menu, palette.fontSize);
     menu.set_vertical_padding(2);
     set_rows(menu, rows(menu.list(), *this, true));
 }

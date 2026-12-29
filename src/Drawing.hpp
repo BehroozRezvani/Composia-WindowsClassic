@@ -22,6 +22,7 @@ class Label {
 public:
     Label(DWRITE_FONT_WEIGHT weight = DWRITE_FONT_WEIGHT_NORMAL) : weight_(weight) {}
     [[nodiscard]] float width() const { return layout_ ? layout_->metrics().width : 0; }
+    [[nodiscard]] layout::Size measure(std::wstring_view, float fontSize, DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING);
     // A pressable shares one shaped label between measurement and painting.
     static std::shared_ptr<Label> attach(controls::Control&, float fontSize, float inset, float minHeight,
                                          DWRITE_TEXT_ALIGNMENT = DWRITE_TEXT_ALIGNMENT_LEADING, float minWidth = 0);

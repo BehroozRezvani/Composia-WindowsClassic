@@ -22,27 +22,32 @@ void Label::prepare(IDWriteFactory7* factory, std::wstring_view text, float font
     }
 }
 
+layout::Size Label::measure(std::wstring_view text, float fontSize, DWRITE_TEXT_ALIGNMENT alignment) {
+    if (text.empty()) { return {}; }
+    if (!layout_ || text_ != text || size_ != fontSize) {
+        wil::com_ptr<IDWriteFactory7> factory;
+        THROW_IF_FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory7),
+            reinterpret_cast<IUnknown**>(factory.put())));
+        prepare(factory.get(), text, fontSize, alignment);
+    }
+    // Measure from the origin. Centering in an unbounded slot rounds away
+    // fractional advances and can trim the last glyph at the requested width.
+    auto* layout = layout_->layout().get();
+    THROW_IF_FAILED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING));
+    THROW_IF_FAILED(layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR));
+    constexpr float limit = std::numeric_limits<float>::max();
+    layout_->resize(limit, limit);
+    const auto m = layout_->metrics();
+    return {std::ceil(m.widthIncludingTrailingWhitespace), std::ceil(m.height)};
+}
+
 std::shared_ptr<Label> Label::attach(controls::Control& control, float fontSize, float inset, float minHeight,
                                      DWRITE_TEXT_ALIGNMENT alignment, float minWidth) {
     auto label = std::make_shared<Label>();
     control.set_label_measure([label, fontSize, inset, minHeight, alignment, minWidth](std::wstring_view text) {
         if (text.empty()) { return layout::Size{std::max(minWidth, inset), minHeight}; }
-        if (!label->layout_ || label->text_ != text || label->size_ != fontSize) {
-            wil::com_ptr<IDWriteFactory7> factory;
-            THROW_IF_FAILED(DWriteCreateFactory(DWRITE_FACTORY_TYPE_SHARED, __uuidof(IDWriteFactory7),
-                reinterpret_cast<IUnknown**>(factory.put())));
-            label->prepare(factory.get(), text, fontSize, alignment);
-        }
-        // Measure from the origin. Centering in an unbounded slot rounds away
-        // fractional advances and can trim the last glyph at the requested width.
-        auto* layout = label->layout_->layout().get();
-        THROW_IF_FAILED(layout->SetTextAlignment(DWRITE_TEXT_ALIGNMENT_LEADING));
-        THROW_IF_FAILED(layout->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_NEAR));
-        constexpr float limit = std::numeric_limits<float>::max();
-        label->layout_->resize(limit, limit);
-        const auto m = label->layout_->metrics();
-        return layout::Size{std::max(minWidth, std::ceil(m.widthIncludingTrailingWhitespace) + inset),
-                            std::max(minHeight, std::ceil(m.height) + 6)};
+        const auto size = label->measure(text, fontSize, alignment);
+        return layout::Size{std::max(minWidth, size.width + inset), std::max(minHeight, size.height + 6)};
     });
     return label;
 }

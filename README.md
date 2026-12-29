@@ -127,6 +127,9 @@ Classic-style additions.
 Leave 12 DIPs at the trailing edge of scrolling content for the scrollbar.
 Lists reserve that space automatically.
 
+Context menus measure labels and shortcuts when opened. With an SDK
+that predates `ContextMenu::set_measure`, size menus in the app.
+
 For focus cues above opaque content, use a Composia SDK with
 `ScrollView::set_overlay_renderer` and a second renderer in
 `List::set_row_renderer`. With older SDKs, leave a 1 DIP transparent margin

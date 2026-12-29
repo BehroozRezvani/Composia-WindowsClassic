@@ -8,6 +8,14 @@
 namespace composia::windowsclassic {
 namespace detail {
 namespace {
+constexpr float menuTrailing = 14;
+constexpr float rowMargin = 3, checkWidth = 17, treeWidth = 14;
+constexpr float shortcutShare = .45f, shortcutGap = 10;
+
+float level_indent(const controls::Items& items, std::size_t index) {
+    return items.level ? 16 * static_cast<float>(items.level(index)) : 0;
+}
+
 struct Row { Label label, shortcut; };
 
 void expander(const Paint& p, float x, float y, bool open, Brush ink, std::uint32_t border) {
@@ -15,6 +23,32 @@ void expander(const Paint& p, float x, float y, bool open, Brush ink, std::uint3
     p.fill({x + 2, y, 5, 1}, ink);
     if (!open) { p.fill({x + 4, y - 2, 1, 5}, ink); }
 }
+}
+
+layout::Size measure_menu(const controls::List& list, float fontSize) {
+    // The menu can be repopulated between openings. Only measure text the theme draws.
+    const auto& items = list.items();
+    Label label;
+    layout::Size result{0, std::ceil(18 * fontSize / 11)};
+    for (std::size_t i = 0; i < items.count; ++i) {
+        if (items.separator && items.separator(i)) { continue; }
+        const auto text = label.measure(items.label(i), fontSize);
+        float width = text.width;
+        float height = text.height;
+        if (items.accelerator) {
+            if (const auto key = items.accelerator(i); !key.empty()) {
+                const auto shortcut = label.measure(key, fontSize);
+                // The shortcut gets at most this fraction of the text area.
+                width = std::max(width + shortcutGap + shortcut.width, std::ceil(shortcut.width / shortcutShare));
+                height = std::max(height, shortcut.height);
+            }
+        }
+        if (items.level || items.expanded) { width += treeWidth + level_indent(items, i); }
+        result.width = std::max(result.width, width);
+        result.height = std::max(result.height, height + 2);
+    }
+    result.width += rowMargin + menuTrailing + checkWidth;
+    return result;
 }
 
 // Cache only shaped labels for visible rows. The list owns this renderer.
@@ -42,25 +76,25 @@ RowPainters rows(const controls::List& list, const Theme& theme, bool popup) {
         const auto ink = s.disabled ? t.disabled : hot ? t.accentForeground : t.foreground;
         const auto& items = list.items();
         const float y = std::floor(size.height / 2);
-        float left = 3;
+        float left = rowMargin;
         if (items.level || items.expanded) {
-            if (items.level) { left += 16 * static_cast<float>(items.level(i)); }
+            left += level_indent(items, i);
             if (items.expanded) {
                 if (auto open = items.expanded(i)) { expander(p, left, y, *open, p.brush(ink), ink); }
             }
-            left += 14;
+            left += treeWidth;
         }
         if (menu || items.checked) {
             if (s.checked) { p.check(left + 3, y - 3, p.brush(ink)); }
-            left += 17;
+            left += checkWidth;
         }
-        float right = size.width - (menu ? 14 : 3);
+        float right = size.width - (menu ? menuTrailing : rowMargin);
         if (items.accelerator) {
             const auto key = items.accelerator(i);
             if (!key.empty()) {
-                const float width = std::max(0.f, (right - left) * .45f);
+                const float width = std::max(0.f, (right - left) * shortcutShare);
                 p.caption(row.shortcut, key, {right - width, 0, width, size.height}, ink, DWRITE_TEXT_ALIGNMENT_TRAILING);
-                right -= std::min(width, std::ceil(row.shortcut.width())) + 10;
+                right -= std::min(width, std::ceil(row.shortcut.width())) + shortcutGap;
             }
         }
         p.caption(row.label, text, {left, 0, right - left, size.height}, ink);

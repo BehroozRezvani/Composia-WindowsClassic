@@ -5,6 +5,8 @@
 #include <utility>
 
 namespace composia::windowsclassic::detail {
+layout::Size measure_menu(const controls::List&, float fontSize);
+
 struct RowPainters {
     controls::List::RowRenderer row, focus;
 };

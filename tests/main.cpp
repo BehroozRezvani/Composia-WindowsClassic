@@ -690,6 +690,51 @@ void window_theme(Application& app) {
     require(child->tokens() == theme.tokens(), "A child window missed its theme");
 }
 
+template<class Menu = ui::ContextMenu>
+void menu_size([[maybe_unused]] Application& app) {
+    if constexpr (requires(Menu& menu) { menu.set_measure({}); }) {
+        ElementWindow owner(app, L"Menu size", 240, 160, std::make_shared<Element>());
+        owner.show(SW_SHOWNORMAL);
+        UpdateWindow(owner.hwnd());
+        auto items = ui::Items::strings({L"Print", L"", L"Settings"});
+        items.separator = [](std::size_t i) { return i == 1; };
+        items.label = [label = items.label](std::size_t i) {
+            require(i != 1, "Menu measured a separator label");
+            return label(i);
+        };
+        Menu menu(L"Commands", items);
+        const auto size = [&] {
+            require(menu.show(owner, {10, 10}), "Context menu did not open");
+            const auto row = menu.list().row_bounds(0);
+            if (!items.height) {
+                require(menu.list().row_bounds(1).height == ui::List::separatorHeight, "Menu resized a separator");
+            }
+            menu.close();
+            return row;
+        };
+        Theme{Appearance{}}.apply(menu);
+        const auto normal = size();
+        const Theme large{Appearance{.textScale = 2.25f}};
+        large.apply(menu);
+        const auto scaled = size();
+        require(scaled.height > normal.height, "Menu rows did not grow with the text");
+        items.accelerator = [](std::size_t) { return std::wstring{L"Ctrl+F12"}; };
+        menu.set_items(items);
+        const auto shortcut = size();
+        require(shortcut.width > scaled.width, "Menu did not reserve shortcut space");
+        items.checked = [](std::size_t) { return true; };
+        menu.set_items(items);
+        const auto checked = size();
+        require(checked.width == shortcut.width, "Classic menus always reserve the check column");
+        items.level = [](std::size_t) { return std::size_t{1}; };
+        menu.set_items(items);
+        require(size().width > checked.width, "Menu did not reserve tree indentation");
+        items.height = [](std::size_t) { return 28.f; };
+        menu.set_items(items);
+        require(size().height == 28, "The theme replaced an explicit row height");
+    }
+}
+
 void desktop(Application& app) {
     const Theme theme{Appearance{}};
     auto panel = std::make_shared<Element>(ElementLayout{ElementLayout::Kind::canvas});
@@ -737,6 +782,7 @@ int main(int argc, char** argv) try {
     const std::string_view mode = argc > 1 ? argv[1] : "";
     Application app{mode == "--warp" || mode == "--desktop-warp"};
     if (mode.starts_with("--desktop")) {
+        menu_size(app);
         desktop(app);
         app.close();
         return 0;
