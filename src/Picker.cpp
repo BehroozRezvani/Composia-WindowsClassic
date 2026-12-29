@@ -138,7 +138,7 @@ void Theme::apply(controls::Picker& picker) const {
         const auto r = bounds(c);
         draw.context()->FillRectangle({0, 0, r.width, r.height}, draw.solid_brush(t.background));
     });
-    picker.set_row_renderer(rows(picker.popup(), *this, true));
+    set_rows(picker, rows(picker.popup(), *this, true));
     picker.set_popup_presentation({
         .minimumRowHeight = (menu ? 18 : 16) * t.fontSize / 11,
         .padding = menu ? 2.f : 1.f,
@@ -184,12 +184,12 @@ void Theme::apply(controls::Picker& picker) const {
 void Theme::apply(controls::ContextMenu& menu) const {
     menu.set_tokens(popup_tokens(*this, true));
     menu.set_vertical_padding(2);
-    menu.set_row_renderer(rows(menu.list(), *this, true));
+    set_rows(menu, rows(menu.list(), *this, true));
 }
 
 void Theme::apply(controls::AutoSuggest& suggestions) const {
     suggestions.set_tokens(popup_tokens(*this, false));
     suggestions.set_vertical_padding(0);
-    suggestions.set_row_renderer(rows(suggestions.popup(), *this, true));
+    set_rows(suggestions, rows(suggestions.popup(), *this, true));
 }
 } // namespace composia::windowsclassic

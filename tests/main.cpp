@@ -485,6 +485,45 @@ void scrollbars(Application& app) {
     }
 }
 
+void row_focus(Application& app) {
+    const Theme theme{Appearance{.highContrast = true, .colors = {.window = 0, .windowText = 0xffffff,
+        .buttonFace = 0, .buttonText = 0xffffff, .highlight = 0x003399, .highlightText = 0xffffff}}};
+    auto items = ui::Items::strings({L"London", L"Paris"});
+    items.content = [](std::size_t i) {
+        // The second row matches the color of the focus dots.
+        return std::make_shared<Panel>([i](ScopedSurfaceDraw& draw, layout::Size size) {
+            draw.context()->FillRectangle({0, 0, size.width, size.height}, draw.solid_brush(i ? 0xffffff : 0x404040));
+        });
+    };
+    [&](const auto& list) {
+        ElementWindow window(app, L"Rows", 200, 100, list);
+        theme.apply(window);
+        auto& tree = window.elements();
+        tree.set_viewport({180, 96});
+        tree.focus(list.get());
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_HOME, 0);
+        require(list->focus_visible() && list->current() == 0, "The first row did not become current");
+        if constexpr (requires { list->set_row_renderer({}, {}); }) {
+            require(pixel(app, tree, 70, 0) == 0xffffff && pixel(app, tree, 70, 20) == 0x404040,
+                    "Opaque content covered the current row's focus ring");
+            SendMessageW(window.hwnd(), WM_KEYDOWN, VK_DOWN, 0);
+            require(list->current() == 1 && pixel(app, tree, 70, 0) == 0x404040 &&
+                    pixel(app, tree, 70, 40) == 0xffffff, "The focus ring did not follow the current row");
+            require(pixel(app, tree, 71, 40) == 0x003399 && pixel(app, tree, 71, 60) == 0xffffff,
+                    "White content hid the white focus dots");
+            list->replace_items(items, std::nullopt, 1);
+            require(!list->selected() && list->current() == 1 && pixel(app, tree, 70, 40) == 0xffffff &&
+                    pixel(app, tree, 71, 40) == 0, "Focus on an unselected row used the selection colors");
+            list->set_row_renderer({});
+            require(pixel(app, tree, 71, 40) == 0xffffff, "Replacing the row renderer kept the theme's focus ring");
+            theme.apply(*list);
+        }
+        list->set_items(ui::Items::strings({L"London"}));
+        SendMessageW(window.hwnd(), WM_KEYDOWN, VK_HOME, 0);
+        require(pixel(app, tree, 70, 0) == 0xffffff, "A row without content lost its focus ring");
+    }(std::make_shared<ui::List>(L"Cities", items, 40, 96));
+}
+
 void rows(Application& app) {
     const Theme theme{Appearance{.animations = false}};
     auto list = std::make_shared<ui::List>(L"Cities",
@@ -651,6 +690,7 @@ int main(int argc, char** argv) try {
     progress(app);
     editing(app);
     scrollbars(app);
+    row_focus(app);
     rows(app);
     popups(app);
     window_theme(app);

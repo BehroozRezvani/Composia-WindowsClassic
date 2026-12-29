@@ -18,8 +18,17 @@ void expander(const Paint& p, float x, float y, bool open, Brush ink, std::uint3
 }
 
 // Cache only shaped labels for visible rows. The list owns this renderer.
-controls::List::RowRenderer rows(const controls::List& list, const Theme& theme, bool popup) {
-    return [&list, popup, colors = theme.colors(), contrast = theme.high_contrast(), cache = std::array<Row, 32>{}]
+RowPainters rows(const controls::List& list, const Theme& theme, bool popup) {
+    auto focus = [&list, colors = theme.colors(), contrast = theme.high_contrast()]
+        (ScopedSurfaceDraw& draw, std::size_t, std::wstring_view, layout::Size size, State s, const StyleTokens& t) {
+        if (!s.focusVisible || s.disabled) { return; }
+        const Paint p{draw, t, s, colors, contrast};
+        const Rect r{0, 0, size.width, size.height};
+        // Restore the gaps between the dots if row content covered the fill.
+        if (list.items().content) { p.outline(r, s.selected ? t.accent : t.background); }
+        p.focus(r, s.selected ? t.accentForeground : t.foreground);
+    };
+    auto row = [&list, popup, colors = theme.colors(), contrast = theme.high_contrast(), cache = std::array<Row, 32>{}]
         (ScopedSurfaceDraw& draw, std::size_t i, std::wstring_view text, layout::Size size, State s, const StyleTokens& t) mutable {
         const Paint p{draw, t, s, colors, contrast};
         auto& row = cache[i % cache.size()];
@@ -55,8 +64,8 @@ controls::List::RowRenderer rows(const controls::List& list, const Theme& theme,
             }
         }
         p.caption(row.label, text, {left, 0, right - left, size.height}, ink);
-        p.focus(r, ink);
     };
+    return {std::move(row), std::move(focus)};
 }
 }
 
@@ -132,7 +141,7 @@ void Theme::apply(controls::List& list) const {
             outlined = show;
             if (show) { p.focus(r, tokens.foreground); }
         });
-    list.set_row_renderer(detail::rows(list, *this, false));
+    detail::set_rows(list, detail::rows(list, *this, false));
     list.set_separator_renderer([colors = colors_, contrast = contrast_]
         (ScopedSurfaceDraw& draw, std::size_t, layout::Size size, const controls::StyleTokens& t) {
         const detail::Paint p{draw, t, {}, colors, contrast};
