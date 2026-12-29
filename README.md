@@ -15,7 +15,7 @@ include(FetchContent)
 
 FetchContent_Declare(ComposiaWindowsClassic
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
-    GIT_TAG v0.1.2)
+    GIT_TAG v0.1.3)
 FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 target_link_libraries(my_app PRIVATE Composia::WindowsClassic)
@@ -47,7 +47,7 @@ set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")
 include(FetchContent)
 FetchContent_Declare(ComposiaWindowsClassic
     GIT_REPOSITORY https://github.com/BehroozRezvani/Composia-WindowsClassic.git
-    GIT_TAG v0.1.2)
+    GIT_TAG v0.1.3)
 FetchContent_MakeAvailable(ComposiaWindowsClassic)
 
 add_executable(my_app WIN32 main.cpp ${COMPOSIA_MANIFEST})
